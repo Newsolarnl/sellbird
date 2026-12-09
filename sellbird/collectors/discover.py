@@ -1116,7 +1116,27 @@ class OpenStreetMap(DiscoveryProvider):
         "panader": ['shop=bakery'],
         "clinica": ['amenity=clinic'],
         "clínica": ['amenity=clinic'],
+        # Dutch terms: businesses with a large roof, a workshop or a fleet
+        "autobedrijf": ['shop=car_repair', 'shop=car'],
+        "garagebedrijf": ['shop=car_repair', 'shop=car'],
+        "sporthal": ['leisure=sports_hall', 'leisure=sports_centre'],
+        "sportcentrum": ['leisure=sports_centre', 'leisure=sports_hall'],
+        "hotel": ['tourism=hotel'],
+        "tuincentrum": ['shop=garden_centre'],
+        "bouwbedrijf": ['craft=builder', 'office=construction_company'],
+        "aannemer": ['craft=builder', 'office=construction_company'],
+        "logistiek": ['office=logistics'],
+        "transportbedrijf": ['office=logistics'],
+        "productiebedrijf": ['man_made=works'],
+        "fabriek": ['man_made=works'],
     }
+
+    @staticmethod
+    def _answered_with_data(r) -> bool:
+        try:
+            return isinstance(r.json(), dict)
+        except ValueError:
+            return False
 
     def _tags(self, term: str) -> list[str]:
         """The OSM tags that actually carry this kind of business, or none.
@@ -1172,10 +1192,18 @@ class OpenStreetMap(DiscoveryProvider):
             except httpx.HTTPError as e:
                 logger.warning("osm: %s unreachable (%s)", endpoint, e)
                 continue
-            if r.status_code not in self.RETRY_STATUSES:
-                break
-            logger.warning("osm: %s is throttling or down (%s) — trying the "
-                           "next mirror", endpoint, r.status_code)
+            if r.status_code in self.RETRY_STATUSES:
+                logger.warning("osm: %s is throttling or down (%s) — trying the "
+                               "next mirror", endpoint, r.status_code)
+                continue
+            if r.status_code == 200 and not self._answered_with_data(r):
+                # Overpass reports its own failures ("runtime error: open64:
+                # ... osm3s_osm_base", a timeout) as an HTML page with a 200.
+                # That's this mirror's problem, not the query's.
+                logger.warning("osm: %s answered with an error page instead of "
+                               "data — trying the next mirror", endpoint)
+                continue
+            break
         else:
             raise RuntimeError(
                 "Every public Overpass mirror is unavailable or throttling "
@@ -1202,7 +1230,9 @@ class OpenStreetMap(DiscoveryProvider):
                 address=" ".join(x for x in (tags.get("addr:housenumber"),
                                              tags.get("addr:street")) if x),
                 location=city or query.location,
-                category=tags.get("craft") or tags.get("shop") or tags.get("office") or "",
+                category=(tags.get("craft") or tags.get("shop") or tags.get("office")
+                          or tags.get("leisure") or tags.get("tourism") or tags.get("amenity")
+                          or ("works" if tags.get("man_made") == "works" else "")),
                 has_website=bool(site),
                 external_id=f"osm:{el.get('type')}/{el.get('id')}",
                 source_url=f"https://www.openstreetmap.org/{el.get('type')}/{el.get('id')}",
