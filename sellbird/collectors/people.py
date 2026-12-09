@@ -63,12 +63,22 @@ general generale gerant gerante associe associee associes technicien technicienn
 techniciens adjoint adjointe responsable gestionnaire conseiller conseillere
 annee annees experience clients clientele famille familiale familial depuis
 secteur secteurs francais anglais pourquoi choisir avis prix service services
+het een en of voor met naar bij uit over ons onze uw jouw wij we jij u hun welkom hallo
+maak kennis neem lees bekijk ontdek alle vandaag bel mail medewerkers medewerker personeel
+directie eigenaar eigenaren eigenaresse oprichter oprichters oprichtster directeur directrice
+vennoot vennoten adviseur adviseurs monteur monteurs installateur installateurs specialist
+specialisten collega collegas klantenservice kantoor vestiging vestigingen sinds jaar jaren
+ervaring familiebedrijf vakmanschap kwaliteit betrouwbaar betrouwbare erkend gecertificeerd
+vragen antwoord afspraak offerte gratis vrijblijvend nieuws vacatures werken geschiedenis
+verhaal missie visie waarom kiezen beoordelingen ervaringen bedrijf bedrijven organisatie
 """.split())
 
 # Particles that sit lower-case inside a surname ("Van de Wal", "de la Cruz").
-_PARTICLES = frozenset("van von de der den del della di da la le du dos das st".split())
+_PARTICLES = frozenset("van von de der den del della di da la le du dos das st ter ten 't ’t".split())
 # Dre: a woman doctor in Québec; Me: a lawyer or notary; M., Mme: Mr, Mrs.
-_HONORIFIC = re.compile(r"^(?:(?:dre?|mr|mrs|ms|miss|prof|rev|hon|mme|mlle|me)\.?|m\.)\s+", re.I)
+# Dutch: dhr. (Mr), mevr./mw. (Mrs), and the degree titles ing., ir., drs.
+_HONORIFIC = re.compile(r"^(?:(?:dre?|mr|mrs|ms|miss|prof|rev|hon|mme|mlle|me|dhr|mevr|mw|ing|ir|drs)\.?|m\.)\s+",
+                        re.I)
 # Credentials and suffixes that follow a name: "John Smith, DDS", "Calvin Marsh, Esq."
 _CREDENTIAL = (r"(?:dds|dmd|md|do|dvm|od|phd|jd|esq|cpa|pe|ra|rn|np|pa|mba|ms|ma|"
                r"facs|fagd|ccc-slp|jr|sr|ii|iii|iv)")
@@ -145,7 +155,13 @@ _OWNER_FAMILY = ("owner", "co-owner", "founder", "co-founder", "cofounder", "pre
                  "proprietor", "managing partner", "founding partner", "managing member",
                  "owner/operator", "owner-operator",
                  "proprietaire", "coproprietaire", "co-proprietaire", "pdg", "p.-d.g.", "p.d.g.", "president-directeur general", "fondateur",
-                 "cofondateur", "co-fondateur", "directeur general", "associe")
+                 "cofondateur", "co-fondateur", "directeur general", "associe",
+                 # Dutch. A DGA (directeur-grootaandeelhouder) owns the company
+                 # he runs; a Flemish zaakvoerder runs and usually owns it.
+                 "eigenaar", "mede-eigenaar", "medeeigenaar", "oprichter", "mede-oprichter",
+                 "medeoprichter", "directeur-eigenaar", "eigenaar-directeur", "dga",
+                 "directeur-grootaandeelhouder", "algemeen directeur", "zaakvoerder", "vennoot",
+                 "firmant")
 # Titles are compared accent-folded, lower-case and in the masculine form, so
 # "Présidente" satisfies "Président" and "directrice générale" satisfies
 # "Directeur général".
@@ -160,6 +176,9 @@ _FEMININE = {
     "administratrice": "administrateur", "superviseure": "superviseur", "chargee": "charge",
     "principale": "principal", "controleuse": "controleur", "mecanicienne": "mecanicien",
     "installatrice": "installateur", "repartitrice": "repartiteur", "proprietaires": "proprietaire",
+    # Dutch
+    "oprichtster": "oprichter", "medeoprichtster": "medeoprichter", "eigenaresse": "eigenaar",
+    "zaakvoerster": "zaakvoerder", "bedrijfsleidster": "bedrijfsleider", "adviseuse": "adviseur",
 }
 
 
@@ -184,13 +203,21 @@ _OWNER_TITLE = re.compile(
     # French: propriétaire, président(e), PDG / P.-D.G., fondateur/fondatrice,
     # directeur/directrice général(e) (the one who runs the business in Québec)
     r"co-?proprietaire|proprietaire|presidente?|pdg|p\.-?d\.g|co-?fondat(?:eur|rice)|"
-    r"fondat(?:eur|rice)|direct(?:eur|rice) generale?)\b", re.I)
+    r"fondat(?:eur|rice)|direct(?:eur|rice) generale?|"
+    # Dutch: eigenaar, oprichter, directeur-eigenaar, DGA, algemeen directeur
+    r"mede-?eigenaar|eigenaar|eigenaresse|mede-?oprichter|mede-?oprichtster|oprichter|oprichtster|"
+    r"dga|directeur-grootaandeelhouder|algeme(?:en|ne) direct(?:eur|rice)|zaakvoerder|zaakvoerster)\b",
+    re.I)
 # Words that make an owner title about someone else ("Assistant to the CEO",
 # "Adjointe à la présidente") or a rank below it ("Vice President", "VP",
 # "Directeur général adjoint", "Sous-directeur").
 _SUBORDINATE = re.compile(r"\b(?:vice[- ]presidente?|vp|svp|evp|assistant(?: to)?|"
                           r"executive assistant|to the|deputy|associate|aide|"
-                          r"assistante?s?|adjointe?s?|sous-\w+)\b", re.I)
+                          r"assistante?s?|adjointe?s?|sous-\w+|"
+                          # Dutch: adjunct-directeur, plaatsvervangend directeur,
+                          # assistent van de eigenaar, onderdirecteur
+                          r"adjunct(?:-\w+)?|plaatsvervangende?|assistente?|onder-?directeur|"
+                          r"secretaresse|van de (?:eigenaar|directeur|directie))\b", re.I)
 _PROFESSIONAL = re.compile(
     r"\b(?:dds|dmd|md|dvm|od|esq|cpa|attorney|lawyer|dentist|orthodontist|"
     r"periodontist|endodontist|doctor|dr|physician|veterinarian|optometrist|"
@@ -200,7 +227,9 @@ _PROFESSIONAL = re.compile(
 _PARTNER_ONLY = re.compile(
     r"^(?:senior |founding |managing |name |equity )?partner\b|"
     r"^associee?s?(?:\s+(?:principale?|direct(?:eur|rice)|fondat(?:eur|rice)|majoritaire|gerante?))?"
-    r"(?!\s*(?:aux?|a la|en|-))\b", re.I)
+    r"(?!\s*(?:aux?|a la|en|-))\b|"
+    # Dutch: vennoot, firmant (a partner in a vof or maatschap)
+    r"^(?:beherend |managing )?(?:vennoot|firmant)\b", re.I)
 
 
 # Someone who used to own or run it: "Former Owner", "Past President",
@@ -208,7 +237,8 @@ _PARTNER_ONLY = re.compile(
 # "Ancien président", "Fondateur retraité".
 _FORMER = re.compile(
     r"(?i)\b(?:former|formerly|past|retired|late|emerit(?:us|a)|deceased|in memory|memoriam|"
-    r"ex-|one-time|onetime|ancien(?:ne)?s?|retraitee?s?|defunte?|emerite|en memoire)\b|"
+    r"ex-|one-time|onetime|ancien(?:ne)?s?|retraitee?s?|defunte?|emerite|en memoire|"
+    r"voormalige?|oud-|gepensioneerde?|wijlen|overleden)\b|"
     r"\b(?:1[89]|20)\d{2}\s*[-–—]\s*(?:1[89]|20)\d{2}\b")
 
 
@@ -228,6 +258,13 @@ def _clean_for_target(title: str, target: str) -> str:
         low = re.sub(r"\bvice[- ]president\b|\b[se]?vp\b", " ", low)
     if "assistant" not in target:
         low = re.sub(r"\b(?:executive )?assistant\b.*", " ", low)
+    if not re.search(r"assistent|secretaresse", target):
+        # Dutch: "Assistent van de eigenaar", "Secretaresse van de directie"
+        low = re.sub(r"\b(?:assistente?|secretaresse|directiesecretaresse)\b.*", " ", low)
+    if not re.search(r"plaatsvervangend|adjunct|loco", target) \
+            and re.search(r"\bplaatsvervangende?\b|\badjunct\b|\bloco\b", low):
+        # "Plaatsvervangend directeur" is the deputy, as "Directeur général adjoint".
+        return " "
     # French puts the rank after the noun, so the whole title is someone
     # else's: "Directeur général adjoint", "Adjoint à la direction".
     if not re.search(r"\badjoint|\bsous-", target) and re.search(r"\badjoint\b|\bsous-\w", low):
@@ -265,8 +302,13 @@ def owner_rank(title: str, owner: bool = False) -> int:
     """How surely this title is the decision maker (higher first)."""
     low = fold_accents(title or "").lower()
     if is_owner_title(title):
-        if re.search(r"\b(?:co-?owner|owner|proprietor|co-?proprietaire|proprietaire)\b", low):
+        if re.search(r"\b(?:co-?owner|owner|proprietor|co-?proprietaire|proprietaire|"
+                     r"mede-?eigenaar|eigenaar|eigenaresse|dga|directeur-grootaandeelhouder)\b", low):
             return 100
+        if re.search(r"\balgeme(?:en|ne) direct(?:eur|rice)\b", low) and not re.search(
+                r"\b(?:oprichter|oprichtster|mede-?oprichter|zaakvoerder)\b", low):
+            # As with the French directeur général: runs it, may not own it.
+            return 92
         if re.search(r"\bdirect(?:eur|rice) generale?\b", low) and not re.search(
                 r"\b(?:presidente?|pdg|p\.-?d\.g|fondat(?:eur|rice)|co-?fondat(?:eur|rice))\b", low):
             # The general manager runs it, but the président owns it.
@@ -274,12 +316,16 @@ def owner_rank(title: str, owner: bool = False) -> int:
         return 95
     if owner:
         return 90
-    if re.search(r"\bpartner\b|\bassociee?s?\b(?!\s*(?:aux?|a la|en)\b)", low):
+    if re.search(r"\bpartner\b|\bassociee?s?\b(?!\s*(?:aux?|a la|en)\b)|\bvennoot\b|\bfirmant\b", low):
         return 80
+    if re.fullmatch(r"\s*direct(?:eur|rice)\s*", low):
+        # A bare "Directeur" runs a small Dutch business.
+        return 60
     if re.search(r"\b(?:general manager|managing director)\b", low):
         return 60
     if re.search(r"\b(?:director|manager|head of|chief|directeur|directrice|gerante?|gestionnaire|"
-                 r"responsable)\b", low) and not _SUBORDINATE.search(low):
+                 r"responsable|bedrijfsleider|vestigingsleider|hoofd)\b", low) \
+            and not _SUBORDINATE.search(low):
         return 40
     return 10
 
@@ -292,6 +338,8 @@ offices practice dental dentistry family roofing roof roofers heating cooling hv
 air plumbing electric services service solutions marketing agency media digital
 creative studio studios design partners associates construction contractors
 contracting home homes repair center clinic health care analytics software labs
+bv vof installatie installatietechniek techniek elektrotechniek bouw energie advies groep
+holding zonnepanelen solar
 """.split())
 
 
@@ -341,14 +389,17 @@ def surname_on_the_door(last_name: str, domain: str, site_name: str = "") -> boo
 # Signary") or a role outside the business ("President of the NC Chapter").
 # French: "Fondatrice chez Quillnest", "Président de l'Association des ...".
 _FR_ROLE = (r"co-?proprietaire|proprietaire|presidente?|pdg|co-?fondat(?:eur|rice)|fondat(?:eur|rice)|"
-            r"directeur|directrice|associee?")
+            r"directeur|directrice|associee?|"
+            # Dutch, in the same places: "Oprichter bij Quillnest", "Eigenaar van ..."
+            r"mede-?eigenaar|eigenaar|eigenaresse|mede-?oprichter|oprichter|oprichtster|dga|"
+            r"zaakvoerder|zaakvoerster|vennoot")
 _TITLE_ORG = re.compile(
     rf"(?i:\b(?:owner|founder|co-?founder|ceo|cto|coo|cmo|president|principal|partner|director|{_FR_ROLE})"
-    r"\b(?:\s*(?:,|&|and|et)\s*\w+)*?\s*(?:,|\bat\b|\bof\b|\bchez\b|\bde\b|\bdu\b|@|\s))\s*"
+    r"\b(?:\s*(?:,|&|and|et|en)\s*\w+)*?\s*(?:,|\bat\b|\bof\b|\bchez\b|\bde\b|\bdu\b|\bbij\b|\bvan\b|@|\s))\s*"
     r"((?:the\s+|la\s+|le\s+|l['’])?[A-Z][\w&.'’-]*(?:\s+(?:[A-Z][\w&.'’-]*|&|and|of|de|des|du))*)")
 # Capitalised French titles aren't an organisation: "Président Directeur Général".
-_FR_TITLE_WORDS = (r"(?:(?:et|and)\s+)?(?:%s|generale?|executi(?:f|ve)|principale?)"
-                   r"(?:[\s-]+(?:%s|generale?|executi(?:f|ve)|principale?|et))*" % (_FR_ROLE, _FR_ROLE))
+_FR_TITLE_WORDS = (r"(?:(?:et|and|en)\s+)?(?:%s|generale?|executi(?:f|ve)|principale?|algemeen)"
+                   r"(?:[\s-]+(?:%s|generale?|executi(?:f|ve)|principale?|et|en|algemeen))*" % (_FR_ROLE, _FR_ROLE))
 
 
 def title_names_other_org(title: str, domain: str, site_name: str = "") -> bool:
@@ -441,7 +492,8 @@ def _sentences(html: str) -> list[str]:
         block = re.sub(r"\s+", " ", block).strip()
         # "Dr. Maren", "Elliot T. Marwood": an abbreviation's full stop
         # is not the end of a sentence.
-        block = re.sub(r"\b(Dre?|Mr|Mrs|Ms|Mme|Mlle|Prof|St|Ste|Jr|Sr|Inc|Co|Ltd|Lt[ée]e|[A-Z])\. ",
+        block = re.sub(r"\b(Dre?|Mr|Mrs|Ms|Mme|Mlle|Prof|St|Ste|Jr|Sr|Inc|Co|Ltd|Lt[ée]e|Dhr|Mevr|Mw|Ing|Ir|Drs"
+                       r"|[A-Z])\. ",
                        "\\1.\xa0", block)
         if block:
             out.extend(s.strip() for s in re.split(r"(?<=[.!?]) +(?=[A-ZÀ-ÖØ-Þ])", block) if s.strip())
@@ -462,7 +514,11 @@ _STRONG_ROLE = re.compile(
     r"orthodontist|officer|head of|vp|vice president|superintendent|estimator|administrator|"
     r"co-?proprietaire|proprietaire|presidente?|pdg|co-?fondat(?:eur|rice)|fondat(?:eur|rice)|"
     r"directeur|directrice|gerante?|associee?|vice-presidente?|estimat(?:eur|rice)|contremaitre|"
-    r"superviseure?|comptable|ingenieure?)\b", re.I)
+    r"superviseure?|comptable|ingenieure?|"
+    # Dutch
+    r"mede-?eigenaar|eigenaar|eigenaresse|mede-?oprichter|oprichter|oprichtster|dga|bedrijfsleider|"
+    r"vennoot|firmant|zaakvoerder|zaakvoerster|\w*adviseur|\w*installateur|\w*monteur|projectleider|"
+    r"werkvoorbereider|calculator|accountmanager)\b", re.I)
 
 
 def _person(first, last, title, *, source, evidence, url="", owner=False, full_name=""):
@@ -660,24 +716,68 @@ _PROSE_FR = (
                 rf"(?P<org>(?i:(?:l['’]|la\s+|son\s+|sa\s+){_FR_ORG_NOUN})|[A-Z][\w&'’.-]*(?:\s+(?:[A-Z][\w&'’.-]*|&))*)"),
      "Founder"),
 )
+# Dutch. Dhr., Mevr., Mw., and the degree titles Ing., Ir., Drs., Mr., Dr.
+_NL_HON = r"(?:(?:Dhr|Mevr|Mw|Ing|Ir|Drs|Mr|Dr)\.?\s+)?"
+_NL_ONE = (r"(?:directeur-eigenaar|eigenaar-directeur|mede-?eigenaar|eigenaar|eigenaresse|"
+           r"mede-?oprichter|mede-?oprichtster|oprichter|oprichtster|dga|directeur-grootaandeelhouder|"
+           r"algemeen\s+directeur|zaakvoerder|zaakvoerster)")
+# "oprichter en eigenaar", "eigenaar & directeur"
+_NL_OWNER_WORD = rf"(?P<title>(?i:{_NL_ONE}(?:\s+(?:en|&)\s+(?:{_NL_ONE}|directeur))?))"
+_NL_ORG_NOUN = r"(?:bedrijf|onderneming|zaak|firma|praktijk|kantoor|organisatie|installatiebedrijf|winkel)"
+_NL_ADJ = r"(?:(?:de|het|onze|ons|zijn|haar|trotse|huidige|nieuwe|jonge|tweede\s+generatie)\s+)*"
+_PROSE_NL = (
+    # "opgericht door Jan de Vries", "in 1998 opgericht door", "opgericht in
+    # 1998 door onze oprichter, Jan de Vries"
+    (re.compile(rf"(?i:\b(?:opgericht|gestart|begonnen|opgezet|gesticht)(?:\s+in\s+\d{{4}})?\s+door)\s+"
+                rf"(?:(?i:(?:onze|zijn|haar|hun|de)\s+(?:oprichter|oprichtster|eigenaar))\s*,?\s+)?"
+                rf"{_NL_HON}{_NAME_RE}"), "Founder"),
+    # "eigendom van Jan de Vries", "in handen van", "gerund door"
+    (re.compile(rf"(?i:\b(?:(?:is\s+)?(?:eigendom|in\s+handen|in\s+het\s+bezit)\s+van|(?:wordt\s+)?gerund"
+                rf"(?:\s+(?:sinds\s+\d{{4}}|vandaag))?\s+door))\s+"
+                rf"(?!(?i:(?:de|het|onze|zijn|haar)\s|eigenaar\b|oprichter\b|directeur\b|dga\b)){_NL_HON}{_NAME_RE}"),
+     "Owner"),
+    # "onze eigenaar Jan de Vries", "met oprichter Jan", "door directeur-eigenaar
+    # Jan de Vries". As in English, the title must follow a word that makes it
+    # this business's: "Acme-eigenaar Jan" and "eigenaar Jan bezocht" aren't.
+    (re.compile(rf"(?i:\b(?:door|met|onze|ons|zijn|haar|hun|als)\s+{_NL_ADJ})"
+                rf"{_NL_OWNER_WORD}\s*,?\s+{_NL_HON}{_NAME_RE}"), None),
+    # "Jan de Vries, eigenaar", "Sanne Bakker, oprichter van Acme"
+    (re.compile(rf"{_NL_HON}{_NAME_RE}\s*,\s*(?i:{_NL_ADJ}){_NL_OWNER_WORD}\b(?P<tail>.{{0,40}})"), None),
+    # "Jan de Vries is (sinds 2010) (de) eigenaar van ..."
+    (re.compile(rf"{_NL_HON}{_NAME_RE}\s+(?i:is\s+(?:(?:sinds\s+\d{{4}}|al\s+\d+\s+jaar)\s+)?{_NL_ADJ})"
+                rf"{_NL_OWNER_WORD}\b(?P<tail>.{{0,40}})"), None),
+    # "Jan de Vries richtte Acme op", "Jan de Vries startte in 2008 het bedrijf"
+    (re.compile(rf"{_NL_HON}{_NAME_RE}\s+(?i:richtte|startte)\s+(?:(?i:in\s+\d{{4}})\s+)?"
+                rf"(?P<org>(?i:(?:het|de|zijn|haar)\s+{_NL_ORG_NOUN})|[A-Z][\w&'’.-]*(?:\s+(?:[A-Z][\w&'’.-]*|&))*)"),
+     "Founder"),
+    # "Jan de Vries heeft (in 2008) Acme opgericht"
+    (re.compile(rf"{_NL_HON}{_NAME_RE}\s+(?i:heeft)\s+(?:(?i:in\s+\d{{4}})\s+)?"
+                rf"(?P<org>(?i:(?:het|de|zijn|haar)\s+{_NL_ORG_NOUN})|[A-Z][\w&'’.-]*(?:\s+(?:[A-Z][\w&'’.-]*|&))*)"
+                rf"\s+(?:(?i:in\s+\d{{4}})\s+)?(?i:opgericht|gestart|opgezet)"),
+     "Founder"),
+)
 _FIRST_PERSON = re.compile(
     r"(?i)\bI\s+(?:founded|started|opened|own|established|launched)\b"
+    r"|\bik\s+ben\s+(?:(?:de|trotse|sinds\s+\d{4})\s+)*(?:mede-?)?(?:eigenaar|eigenaresse|oprichter|oprichtster)\b"
+    r"|\bik\s+heb\s+(?:\S+\s+){1,4}?(?:opgericht|opgezet)\b|\bik\s+richtte\b"
     r"|\bj['’]ai\s+(?:co-?)?(?:fonde|demarre|ouvert|lance|cree|mis\s+sur\s+pied)\b"
     r"|\bje\s+suis\s+(?:le\s+|la\s+|l['’])?(?:co-?)?(?:proprietaire|fondat(?:eur|rice)|presidente?)\b")
 # "Renata founded Ashby & Kerr", "Joelle started the Penrose & Vance Law Firm":
 # a first name only, resolved against the full names the site lists.
 _FIRST_NAME_FOUNDER = re.compile(
     rf"\b(?P<first>{_CAP})\s+(?i:co-?founded|founded|started|launched|established|opened|"
-    rf"(?:a\s+)?(?:co-?fonde|fonde|demarre|lance|mis\s+sur\s+pied))\s+"
+    rf"(?:a\s+)?(?:co-?fonde|fonde|demarre|lance|mis\s+sur\s+pied)|richtte|startte)\s+"
     rf"(?P<org>(?:the\s+|la\s+|le\s+|l['’])?[A-Z][\w&'’.-]*(?:\s+(?:[A-Z][\w&'’.-]*|&))*)")
 
 
-_ROLE_ONLY = re.compile(r"(?i)(?:(?:and|et)\s+)?(?:ceo|cfo|coo|cto|cmo|president|owner|founder|co-?founder|"
+_ROLE_ONLY = re.compile(r"(?i)(?:(?:and|et|en)\s+)?(?:ceo|cfo|coo|cto|cmo|president|owner|founder|co-?founder|"
                        r"principal|partner|chief\s+\w+(?:\s+officer)?|general manager|"
                        rf"{_FR_ROLE}|direct(?:eur|rice)\s+generale?)")
 # A person the site remembers rather than employs.
 _DEPARTED = (r"(?:passed away|died|retired|was laid to rest|is missed|rest in peace|"
-             r"decedee?|nous a quittee?s?|s['’]est eteinte?|a pris sa retraite|repose en paix)")
+             r"decedee?|nous a quittee?s?|s['’]est eteinte?|a pris sa retraite|repose en paix|"
+             r"overleden|overleed|(?:is\s+)?(?:ons\s+)?ontvallen|met pensioen (?:gegaan|is)|ging met pensioen|is met pensioen|"
+             r"rust zacht|is heengegaan)")
 
 
 def _departed(person: dict, text: str) -> bool:
@@ -685,8 +785,9 @@ def _departed(person: dict, text: str) -> bool:
     first = re.escape(fold_accents(person["first_name"]))
     last = re.escape(fold_accents(person["last_name"].split()[-1]))
     return bool(re.search(
-        rf"(?i)(?:\bthe late|in (?:loving )?memory of|remembering|\bfeue?|(?:a la|en) memoire de(?: feue?)?)"
-        rf"\s+(?:dre?\.?\s+|m\.\s+|mme\s+)?{first}\b"
+        rf"(?i)(?:\bthe late|in (?:loving )?memory of|remembering|\bfeue?|(?:a la|en) memoire de(?: feue?)?"
+        rf"|\bwijlen|in herinnering aan|ter nagedachtenis (?:aan|van))"
+        rf"\s+(?:dre?\.?\s+|m\.\s+|mme\s+|dhr\.?\s+|mevr\.?\s+)?{first}\b"
         # A full stop only after an initial ("Harold T. Smith"): "Simon
         # Paquette. Gérald Lefebvre est décédé" is about Gérald.
         rf"|\b{first}\b(?:\s+(?:\w\.|\w+)){{0,3}}?(?:\s+{last})?\s*,?[^.]{{0,40}}?\b{_DEPARTED}", text))
@@ -694,6 +795,8 @@ def _departed(person: dict, text: str) -> bool:
 
 _FRENCH_TITLE = re.compile(r"(?i)^(?:co-?)?(?:proprietaire|fondat|directeur|directrice|presidente|pdg|p\.-?d\.g)"
                            r"|^president[- ]+(?:direct|et\b)")
+_DUTCH_TITLE = re.compile(r"(?i)^(?:mede-?)?(?:eigenaar|oprichter|oprichtster|zaakvoerder|zaakvoerster|algemeen)"
+                          r"|^directeur-")
 
 
 def _title_word(word: str) -> str:
@@ -705,8 +808,11 @@ def _title_word(word: str) -> str:
         return "PDG"
     if low.startswith("partner"):
         return "Partner"
-    if folded != low or _FRENCH_TITLE.match(folded):
-        # French: "Président et fondateur", "Propriétaire"
+    if folded in ("dga",):
+        return "DGA"
+    if folded != low or _FRENCH_TITLE.match(folded) or _DUTCH_TITLE.match(folded):
+        # French: "Président et fondateur", "Propriétaire"; Dutch:
+        # "Directeur-eigenaar", "Oprichter en eigenaar"
         return low[:1].upper() + low[1:]
     return "-".join(p.capitalize() for p in low.split("-")).replace("Co-Founder", "Co-founder")
 
@@ -734,14 +840,15 @@ def people_from_prose(html: str, domain: str, site_name: str = "", url: str = ""
 
     for sentence in _sentences(html):
         folded = fold_accents(sentence)
-        for regex, fixed in _PROSE + _PROSE_FR:
+        for regex, fixed in _PROSE + _PROSE_FR + _PROSE_NL:
             for m in regex.finditer(folded):
                 # Spans are the same in both; read the words as written.
                 groups = {k: (sentence[m.start(k):m.end(k)] if v is not None else None)
                           for k, v in m.groupdict().items()}
                 title = fixed or _title_word(groups.get("title") or "")
                 org = fold_accents(groups.get("org") or "")
-                if org and not re.match(rf"(?i)the\s|(?:l['’]|la\s+|son\s+|sa\s+){_FR_ORG_NOUN}\b", org):
+                if org and not re.match(rf"(?i)the\s|(?:l['’]|la\s+|son\s+|sa\s+){_FR_ORG_NOUN}\b"
+                                        rf"|(?:het|de|zijn|haar)\s+{_NL_ORG_NOUN}\b", org):
                     if not names_business(org, domain, site_name):
                         continue
                 tail = groups.get("tail")
@@ -753,7 +860,7 @@ def people_from_prose(html: str, domain: str, site_name: str = "", url: str = ""
                 # "Owner, Davis Bakery" (a customer's own business) are not;
                 # nor "présidente de Quillnest" or "président de l'Association".
                 t = fold_accents(tail).strip().lstrip(",;:-–—").strip()
-                m_org = re.match(r"^(?:(?:of|at|chez|de|du|des)\s+|d['’]|@\s*)?"
+                m_org = re.match(r"^(?:(?:of|at|chez|de|du|des|van|bij)\s+|d['’]|@\s*)?"
                                  r"((?:the\s+|la\s+|le\s+|l['’])?[A-Z][\w&'’.-]*(?:\s+[A-Z][\w&'’.-]*)*)", t)
                 if m_org and not _ROLE_ONLY.fullmatch(m_org.group(1)) \
                         and not names_business(m_org.group(1), domain, site_name):
@@ -782,8 +889,9 @@ def people_from_prose(html: str, domain: str, site_name: str = "", url: str = ""
         for raw in ([m.group(1)] if m else []) + ([h1.group(1)] if h1 else []):
             text = html_lib.unescape(re.sub(r"(?s)<[^>]+>", " ", raw))
             head = re.split(r"\s[|–—-]\s|\|", text)[0]
-            head = re.sub(r"(?i)^\s*(?:meet\s+|rencontrez\s+)?(?:attorney|dre?\.?|doctor|lawyer|founder|owner|me|"
-                          r"fondat(?:eur|rice)|propri[ée]taire|pr[ée]sidente?)\s+", "", head)
+            head = re.sub(r"(?i)^\s*(?:meet\s+|rencontrez\s+|maak\s+kennis\s+met\s+)?(?:attorney|dre?\.?|doctor|"
+                          r"lawyer|founder|owner|me|fondat(?:eur|rice)|propri[ée]taire|pr[ée]sidente?|eigenaar|"
+                          r"oprichter|oprichtster)\s+", "", head)
             if split_person_name(head):
                 subject = head
                 break
@@ -844,9 +952,11 @@ def find_people(pages: list[tuple[str, str]], domain: str, site_name: str = "") 
     if current_owner:
         people = [p for p in people
                   if not (p["source"] == "prose"
-                          and fold_accents(p["title"]).lower() in ("founder", "fondateur", "fondatrice")
+                          and fold_accents(p["title"]).lower() in ("founder", "fondateur", "fondatrice",
+                                                                    "oprichter", "oprichtster")
                           and re.search(r"(?i)\bfounded\b[^.]*\bby\b|\bour founder\b|\bfondee?s?\b[^.]*\bpar\b"
-                                        r"|\b(?:notre|son|sa|leur)\s+fondat(?:eur|rice)\b",
+                                        r"|\b(?:notre|son|sa|leur)\s+fondat(?:eur|rice)\b"
+                                        r"|\bopgericht\b[^.]*\bdoor\b|\b(?:onze|zijn|haar)\s+oprichte?r\w*\b",
                                         fold_accents(p["evidence"])))]
     for p in people:
         # Explicit current owner titles on the business's own cards first;
@@ -869,9 +979,14 @@ _LINK_WEIGHTS = (
         r"lawyers?|physicians?|providers?|owners?|founders?|principals?|partners|who-?we-?are|bios?|"
         # French (Québec), accents folded: équipe, direction, qui sommes-nous
         r"equipe|direction|dirigeants|personnel|proprietaires?|fondat(?:eurs?|rices?)|"
-        r"qui[- ]sommes[- ]nous|rencontrez[- ]\w+"),
+        r"qui[- ]sommes[- ]nous|rencontrez[- ]\w+|"
+        # Dutch: ons team, medewerkers, wie zijn wij, directie, maak kennis met
+        r"medewerkers|wie[- ]zijn[- ]wij|wie[- ]we[- ]zijn|directie|eigenaars?|oprichters?|"
+        r"onze[- ]mensen|maak[- ]kennis(?:[- ]met)?(?:[- ]\w+)?"),
     (2, r"about|story|history|company|firm|practice|family|"
-        r"a[- ]propos|apropos|histoire|entreprise|compagnie|famille"),
+        r"a[- ]propos|apropos|histoire|entreprise|compagnie|famille|"
+        r"over[- ]ons|ons[- ]verhaal|geschiedenis|historie|bedrijf|bedrijfsprofiel|organisatie|"
+        r"familiebedrijf"),
     (1, r"contact|nous[- ]joindre|joindre|coordonnees"),
 )
 # A keyword counts in a whole path segment ("/our-team/", "/attorneys/",
@@ -879,7 +994,8 @@ _LINK_WEIGHTS = (
 # inside a practice-area slug ("/child-custody-lawyer-riverton/").
 _SKIP_LINK = re.compile(
     r"(?i)\.(?:pdf|jpe?g|png|gif|webp|svg|zip|docx?|mp4|mp3)(?:$|\?)|/(?:blog|blogue|news|nouvelles|posts?|articles?|"
-    r"category|tag|author|feed|wp-json|cart|checkout|login|account|careers?|jobs?)/|/\d{4}/\d{2}/|"
+    r"category|tag|author|feed|wp-json|cart|checkout|login|account|careers?|jobs?|"
+    r"nieuws|vacatures?|werken-bij|winkelwagen|afrekenen|inloggen)/|/\d{4}/\d{2}/|"
     r"[?&](?:replytocom|share)=|/:param")
 
 
@@ -922,10 +1038,11 @@ def menu_links(html: str, page_url: str, limit: int = 5) -> list[str]:
         label = text if len(text.split()) <= 4 else ""
         score = 0
         for weight, pattern in _LINK_WEIGHTS:
-            whole = (rf"^(?:our-|the-|meet-(?:the-|our-)?|about-|notre-|nos-|l-|la-)?(?:{pattern})"
-                     rf"(?:-(?:us|team|page|bios?|staff|de-nous|nous))?$")
+            whole = (rf"^(?:our-|the-|meet-(?:the-|our-)?|about-|notre-|nos-|l-|la-|ons-|onze-|het-)?(?:{pattern})"
+                     rf"(?:-(?:us|team|page|bios?|staff|de-nous|nous|ons))?$")
             if any(re.search(whole, seg) for seg in segments) \
-                    or (segments and re.match(r"^meet-", segments[-1]) and weight == 3) \
+                    or (segments and re.match(r"^(?:meet|maak-kennis)-", segments[-1]) and weight == 3) \
+                    or (weight == 2 and any(re.match(r"^over(?:-[a-z0-9]+){1,2}$", seg) for seg in segments)) \
                     or re.search(rf"(?:^|[^a-z])(?:{pattern})(?:$|[^a-z])", label):
                 score = max(score, weight)
         if not score:

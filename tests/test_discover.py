@@ -976,6 +976,49 @@ async def test_a_mirror_failing_transiently_hands_over_to_the_next(status, monke
     assert seen == list(D.OpenStreetMap.ENDPOINTS[:2]), "the first mirror's failure should not have been fatal"
 
 
+OVERPASS_ERROR_PAGE = (
+    '<?xml version="1.0" encoding="UTF-8"?><html><head><title>OSM3S Response</title>'
+    '</head><body><p><strong>Error</strong>: runtime error: open64: 2 No such file or '
+    'directory /opt/osm/db//osm3s_osm_base</p></body></html>')
+
+
+@pytest.mark.asyncio
+async def test_a_mirror_answering_with_an_error_page_hands_over_to_the_next(monkeypatch):
+    """Overpass reports a broken database as an HTML page with a 200. Read as
+    data, that ended the search with "Expecting value: line 1 column 1"."""
+    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        if len(seen) == 1:
+            return httpx.Response(200, text=OVERPASS_ERROR_PAGE,
+                                  headers={"content-type": "text/html; charset=utf-8"})
+        return httpx.Response(200, json={"elements": [{
+            "type": "node", "id": 9, "tags": {"name": "Kestrel Exteriors", "craft": "roofer"}}]})
+
+    provider = D.OpenStreetMap()
+    async with _client(handler) as client:
+        out = await provider.fetch(client, {}, D.DiscoveryQuery(
+            term="roofer", coordinate="39.7,-104.9,40"))
+    assert [b.name for b in out] == ["Kestrel Exteriors"]
+    assert seen == list(D.OpenStreetMap.ENDPOINTS[:2])
+
+
+@pytest.mark.asyncio
+async def test_every_mirror_answering_with_an_error_page_says_so(monkeypatch):
+    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
+
+    def handler(request):
+        return httpx.Response(200, text=OVERPASS_ERROR_PAGE)
+
+    provider = D.OpenStreetMap()
+    with pytest.raises(RuntimeError, match="unavailable or throttling"):
+        async with _client(handler) as client:
+            await provider.fetch(client, {}, D.DiscoveryQuery(
+                term="roofer", coordinate="39.7,-104.9,40"))
+
+
 @pytest.mark.asyncio
 async def test_every_mirror_failing_is_an_error_that_names_the_cause(monkeypatch):
     """Throttling is not the only way the free mirrors go away, and the error
@@ -1743,3 +1786,15 @@ async def test_osm_maps_spanish_business_terms():
     assert provider._tags("comercio al mayor") == ["shop=wholesale"]
     assert provider._tags("mayorista") == ["shop=wholesale"]
     assert provider._tags("mayor's office") == []
+
+
+def test_osm_maps_dutch_business_terms():
+    provider = D.OpenStreetMap()
+    assert provider._tags("Autobedrijf") == ["shop=car_repair", "shop=car"]
+    assert provider._tags("sporthal") == ["leisure=sports_hall", "leisure=sports_centre"]
+    assert provider._tags("hotel") == ["tourism=hotel"]
+    assert provider._tags("tuincentrum") == ["shop=garden_centre"]
+    assert provider._tags("bouwbedrijf") == ["craft=builder", "office=construction_company"]
+    assert provider._tags("transport en logistiek") == ["office=logistics"]
+    assert provider._tags("productiebedrijf") == ["man_made=works"]
+    assert provider._tags("kantoor") == []

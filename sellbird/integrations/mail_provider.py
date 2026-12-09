@@ -129,18 +129,27 @@ BOUNCE_SUBJECTS = (
 # After these, the quoted email is usually marked with ">", so any unmarked
 # lines under them are the person's own inline answers.
 _ATTRIBUTION_HEADERS = (
-    # Gmail / Apple Mail, and the Spanish, German and French equivalents
+    # Gmail / Apple Mail, and the Spanish, German, French and Dutch equivalents
     re.compile(r"^[ \t]*On\b[^\n]{0,300}(?:\n[^\n]{0,300})?\bwrote:[ \t]*$", re.MULTILINE),
     re.compile(r"^[ \t]*El\b[^\n]{0,300}(?:\n[^\n]{0,300})?\bescribi[oó]:[ \t]*$", re.MULTILINE),
     re.compile(r"^[ \t]*Am\b[^\n]{0,300}(?:\n[^\n]{0,300})?\bschrieb[^\n]{0,100}:[ \t]*$", re.MULTILINE),
     re.compile(r"^[ \t]*Le\b[^\n]{0,300}(?:\n[^\n]{0,300})?\ba [ée]crit[ \t]*:[ \t]*$", re.MULTILINE),
+    # Dutch: Gmail's "Op wo 9 dec 2026 om 10:02 schreef Jan <...>:", Apple
+    # Mail's "Op 9 dec 2026, om 10:02 heeft Jan <...> het volgende geschreven:"
+    re.compile(r"^[ \t]*Op\b[^\n]{0,300}(?:\n[^\n]{0,300})?\bschreef\b[^\n]{0,300}:[ \t]*$", re.MULTILINE),
+    # ...and Gmail wrapping it before the address: "schreef Jan\n<jan@...>:"
+    re.compile(r"^[ \t]*Op\b[^\n]{0,300}\bschreef\b[^\n]{0,300}\n[ \t]*[^\n]{0,200}<[^>\n]*@[^>\n]*>[ \t]*:[ \t]*$",
+               re.MULTILINE),
+    re.compile(r"^[ \t]*Op\b[^\n]{0,300}(?:\n[^\n]{0,300})?\bhet volgende geschreven[ \t]*:[ \t]*$",
+               re.MULTILINE),
 )
 # Outlook-style blocks: the quoted email follows unmarked, so everything
 # from here on is cut.
 _BLOCK_HEADERS = (
-    re.compile(r"^[ \t]*-{2,}[ \t]*Original Message[ \t]*-{2,}", re.MULTILINE | re.IGNORECASE),
-    re.compile(r"^[ \t]*(?:_{10,}[ \t]*\n[ \t]*)?(?:From|Von|De):[^\n]*\n[ \t]*"
-               r"(?:Sent|Date|Gesendet|Enviado|Envoy[ée]):", re.MULTILINE),
+    re.compile(r"^[ \t]*-{2,}[ \t]*(?:Original Message|Oorspronkelijk bericht)[ \t]*-{2,}",
+               re.MULTILINE | re.IGNORECASE),
+    re.compile(r"^[ \t]*(?:_{10,}[ \t]*\n[ \t]*)?(?:From|Von|De|Van):[^\n]*\n[ \t]*"
+               r"(?:Sent|Date|Gesendet|Enviado|Envoy[ée]|Verzonden|Datum):", re.MULTILINE),
 )
 
 

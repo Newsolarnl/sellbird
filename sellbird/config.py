@@ -481,6 +481,8 @@ HEBREW_OPT_OUT_WORDS = ("הסר", "הסירו", "הסרה", "לא תודה", "ה
 SPANISH_OPT_OUT_WORDS = ("no gracias", "baja", "darme de baja")
 FRENCH_OPT_OUT_WORDS = ("non merci", "non, merci", "arrêt", "désabonner", "désabonnement",
                         "désabonnez-moi", "retirez-moi")
+DUTCH_OPT_OUT_WORDS = ("nee bedankt", "nee, bedankt", "afmelden", "uitschrijven", "stop",
+                       "geen interesse", "meld me af", "verwijder mij")
 # Wording that tells people the emails can stop, in any phrasing. An
 # opt_out_line must say so somehow: one that reads like a sign-off ("Cheers!")
 # gives nobody a way out, which is worse than leaving the line off on purpose.
@@ -522,6 +524,21 @@ _SAYS_IT_STOPS_FR_RE = re.compile(
     r"|\blaiss\w*\s+tranquilles?"
     r"|\bplus\s+(?:jamais\s+)?(?:de\s+)?(?:courriels?|messages?|nouvelles)\s+de\s+(?:ma|notre)\s+part)",
     re.IGNORECASE)
+# Dutch, matched with accents removed: "Geen interesse? Laat het me weten, dan
+# mail ik je niet meer", "Antwoord met 'afmelden' en ik stop".
+_SAYS_IT_STOPS_NL_RE = re.compile(
+    r"(?:afmeld|\bmeld\w*\s+(?:je|u|jezelf|uzelf)\s+(?:\w+\s+)?af\b|uitschrijv|\bschrijf\w*\s+(?:\w+\s+){0,2}uit\b"
+    r"|\bstop(?:t|pen)?\b|geen\s+interesse|niet\s+geinteresseerd|\bnee,?\s+(?:bedankt|dank)"
+    r"|\bgeen\s+(?:\w+\s+){0,2}(?:e-?)?mails?\s+meer|\bniets\s+meer\s+van\s+(?:me|mij|ons)"
+    r"|\b(?:niet|nooit)\s+(?:meer|opnieuw|nog)\s+(?:\w+\s+){0,2}(?:te\s+)?(?:mailen|e-?mailen|benaderen"
+    r"|contacteren|schrijven|lastig)"
+    r"|\b(?:mail|e-?mail|benader|contacteer|schrijf|stuur)\w*\s+(?:ik|we|wij)\s+(?:je|u|jou|jullie)\s+"
+    r"(?:\w+\s+){0,2}(?:niet|nooit|niets|geen)\s+(?:\w+\s+)?(?:meer|weer)"
+    r"|\bverwijder|\b(?:van|uit)\s+(?:de|mijn|onze|het)\s+(?:\w+\s+)?(?:lijst|bestand|mailinglijst)"
+    r"|\bmet\s+rust\s+laten|\blaat\s+(?:ik|we|wij)\s+(?:je|u|jullie)\s+(?:\w+\s+)?met\s+rust)",
+    re.IGNORECASE)
+# "Click" in Dutch: "klik hier om je af te melden".
+_DUTCH_CLICK_RE = re.compile(r"\bklik(?:t|ken)?\b", re.IGNORECASE)
 # "Click" in French: "cliquez ici pour vous désabonner".
 _FRENCH_CLICK_RE = re.compile(r"\bcliqu(?:ez|er|e)\b", re.IGNORECASE)
 
@@ -597,14 +614,15 @@ class ComplianceConfig(BaseModel):
             return v
         folded = _fold_accents(v)
         if (any(bit in lowered for bit in ("http", "www.", "click", "@"))
-                or _HEBREW_CLICK_RE.search(v) or _FRENCH_CLICK_RE.search(folded)):
+                or _HEBREW_CLICK_RE.search(v) or _FRENCH_CLICK_RE.search(folded)
+                or _DUTCH_CLICK_RE.search(folded)):
             raise ValueError(
                 "opt_out_line can't contain a link or an email address: cold email "
                 "allows one link, and opting out must be as simple as replying."
             )
         if not (_SAYS_IT_STOPS_RE.search(v) or _SAYS_IT_STOPS_HE_RE.search(v)
                 or _SAYS_IT_STOPS_ES_RE.search(v) or _SAYS_IT_STOPS_IT_RE.search(v)
-                or _SAYS_IT_STOPS_FR_RE.search(folded)):
+                or _SAYS_IT_STOPS_FR_RE.search(folded) or _SAYS_IT_STOPS_NL_RE.search(folded)):
             raise ValueError(
                 "opt_out_line doesn't tell people they can stop these emails. Say so in "
                 "any words (\"Not interested? Just let me know and I won't email you "
@@ -780,8 +798,15 @@ class WriterConfig(BaseModel):
     # the length, follow-ups to someone stop the moment they reply, book a
     # meeting or opt out. 1 means a first email and no follow-ups.
     sequence_length: int = Field(default=3, ge=1)
+    # The language Sellbird writes cold emails in: a language name ("Dutch",
+    # "Nederlands") or code ("nl"). Text after the language is passed on as
+    # written, e.g. "Dutch, informal (je)". "" = the model's default (English
+    # for an English product description). Replies always follow the language
+    # the person wrote in. Put opt_out_line and postal_address in the same
+    # language: Sellbird adds them as written.
+    language: str = ""
 
-    @field_validator("email_rules", mode="before")
+    @field_validator("email_rules", "language", mode="before")
     @classmethod
     def _blank_rules(cls, v):
         if v is None:

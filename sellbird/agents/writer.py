@@ -158,6 +158,28 @@ def operator_rules_block(rules: str) -> str:
     )
 
 
+# Codes for writer.language; anything else is used as written.
+_LANGUAGE_NAMES = {"nl": "Dutch", "en": "English", "fr": "French", "de": "German",
+                   "es": "Spanish", "it": "Italian", "he": "Hebrew", "pt": "Portuguese"}
+
+
+def language_name(config) -> str:
+    """writer.language as the prompt names it ("nl" -> "Dutch"), or ""."""
+    raw = str(getattr(getattr(config, "writer", None), "language", "") or "").strip()
+    return _LANGUAGE_NAMES.get(raw.lower(), raw)
+
+
+def language_block(config) -> str:
+    """Which language cold emails are written in ("" when writer.language isn't set)."""
+    lang = language_name(config)
+    if not lang:
+        return ""
+    return (f"\n\nLANGUAGE: write every subject line and email body in {lang}, as a\n"
+            "native speaker writes to a business contact, whatever language the facts,\n"
+            "skills and rules here are in. The strict rules still hold in that language:\n"
+            "no phrases that sound written by AI or a marketing department.")
+
+
 def offer_block(config) -> str:
     """What email 1 offers: ``product.offer.entry``, the free, useful thing you
     can really deliver (an audit, a mockup, a sample report).
@@ -613,6 +635,7 @@ class Writer:
         rules = getattr(self, "email_rules", "")
         prompt += offer_block(self.config)
         prompt += operator_rules_block(rules)
+        prompt += language_block(self.config)
         if rules:
             shape = (
                 "- Follow the OPERATOR'S EMAIL RULES above for this first email: its length,\n"
@@ -720,6 +743,7 @@ Pricing: {self.config.product.pricing}"""
         rules = getattr(self, "email_rules", "")
         prompt += offer_block(self.config)
         prompt += operator_rules_block(rules)
+        prompt += language_block(self.config)
         if rules:
             shape = (
                 "- Email 1 is the first touch" + (
@@ -836,8 +860,9 @@ Return ONLY a JSON array of {length} item{"" if length == 1 else "s"} (no markdo
         prompt = f"""This cold email (email {step} of a sequence) breaks Sellbird's writing rules:
 {problems}
 
-Rewrite it so it breaks none of them. Keep its facts, its one question and every
-merge variable such as {{{{first_name}}}} exactly as written; add no fact, name or claim.
+Rewrite it so it breaks none of them, in the language it is written in. Keep its
+facts, its one question and every merge variable such as {{{{first_name}}}} exactly as
+written; add no fact, name or claim.
 Make it shorter, never longer: cut words instead of adding them. Plain text, no
 dash between words (use a period or a comma), no exclamation marks, no sign-off
 and no name at the end.
