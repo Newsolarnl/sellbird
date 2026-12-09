@@ -96,15 +96,24 @@ BARE_OPT_OUTS = {"stop", "unsubscribe", "remove", "remove me", "opt out",
                  "non merci", "arret", "arreter", "desabonner", "desabonnement",
                  "desabonnez-moi", "desinscrire", "desinscription", "desinscrivez-moi",
                  "retirer", "retirez-moi",
+                 # Dutch, compared without accents.
+                 "afmelden", "uitschrijven", "nee bedankt", "nee dank je", "nee dank u",
+                 "nee dankjewel", "nee dankuwel", "nee dank je wel", "nee dank u wel",
+                 "geen interesse", "niet geinteresseerd", "verwijderen", "verwijder mij",
+                 "verwijder me", "meld me af", "meld mij af", "schrijf me uit", "schrijf mij uit",
                  "הסר", "הסירו", "הסירי", "תסיר", "תסירו", "להסיר", "הסרה", "להסרה"}
 # Said around a bare opt-out without changing it ("הסר בבקשה", "הסר, תודה").
 _BARE_COURTESIES = {"בבקשה", "נא", "תודה", "רבה", "por", "favor", "gracias", "saludos",
-                    "merci", "svp", "sil", "vous", "plait"}
+                    "merci", "svp", "sil", "vous", "plait",
+                    "graag", "aub", "alstublieft", "alsjeblieft", "bedankt", "dank", "groet",
+                    "groeten", "mvg", "gr"}
 _MOBILE_SIGNATURE_RE = re.compile(
     r"^[ \t\u200e\u200f]*(?:sent from my \w[^\n]*|get outlook for \w[^\n]*"
     r"|sent from \w+ mail[^\n]*|נשלח מ[^\n]*|קבל(?:ו)? את outlook[^\n]*"
     r"|enviado desde mi \w[^\n]*|obt[eé]n outlook para \w[^\n]*"
-    r"|envoy[eé] de mon \w[^\n]*|obtenez outlook pour \w[^\n]*)$",
+    r"|envoy[eé] de mon \w[^\n]*|obtenez outlook pour \w[^\n]*"
+    r"|verzonden (?:vanaf|vanuit|met|via) mijn \w[^\n]*|verstuurd (?:vanaf|vanuit|met|via) mijn \w[^\n]*"
+    r"|outlook voor \w+ downloaden[^\n]*|download outlook voor \w[^\n]*)$",
     re.IGNORECASE | re.MULTILINE)
 
 # Hebrew opt-outs. Each needs a verb aimed at the sender and its object
@@ -335,6 +344,129 @@ def _french_opt_out(text: str):
     return None
 
 
+# Dutch opt-outs, matched like the French ones: accent-free ("geïnteresseerd"
+# as "geinteresseerd"), a line at a time, and only with the verb aimed at the
+# sender. "Kunnen we onze klanten afmelden?" is a question about their own
+# customers, "hij mailt me niet meer" is news, "stuur me geen papieren
+# facturen meer" is about invoices.
+_NL_ME = r"(?:me|mij|ons)"
+_NL_LIST = (r"(?:(?:de|jullie|uw|je|jouw|het|dit|deze)\s+)*"
+            r"(?:(?:e-?)?mail(?:ing)?-?lijst|lijst|verzendlijst|mailbestand|bestand|database"
+            r"|nieuwsbrief|mailing|adressenlijst|klantenbestand)\w*")
+_NL_MY_ADDRESS = (r"(?:mijn|ons|onze)\s+(?:(?:e-?)?mail(?:adres)?|adres|gegevens|naam"
+                  r"|contactgegevens)\w*")
+_NL_MAIL = (r"(?:(?:e-?)?mails?|e-?mailtjes|mailtjes|berichten|bericht|reclame|aanbiedingen"
+            r"|nieuwsbrieven|nieuwsbrief|informatie|mailings)")
+# Contacting the reader, never sending them something else ("we hoeven de
+# offerte niet meer te sturen" is about a quote).
+_NL_CONTACT = r"(?:mailen|e-?mailen|benaderen|contacteren|lastig\s*vallen|spammen)"
+_NL_SEND = r"(?:sturen|toesturen|versturen|zenden)"
+_NL_PLEASE = r"(?:graag|maar|svp|aub|a\.u\.b\.|nu|direct|even|alstublieft|alsjeblieft|voortaan|verder|dus)"
+# The thought ends here, as in French: not ", maar", ", tenzij", ", behalve".
+_NL_SAY_END = (r"(?:[ \t]+(?:graag|svp|aub|a\.u\.b\.?|alstublieft|alsjeblieft|alsjeblief|pls))*"
+               r"(?=[ \t]*(?:[.!;]|$|,(?![ \t]*(?:maar|tenzij|behalve|als|wel|alleen|echter"
+               r"|hoewel|zolang|mits|dan\s+wel)(?!\w))))")
+# "...afmelden voor uw nieuwsbrief", "...uitschrijven van de mailinglijst".
+_NL_FOR_LIST = (r"(?:\s+(?:voor|van|uit)\s+" + _NL_LIST
+                + r"|\s+voor\s+(?:uw|jullie|je|de|deze)\s+(?:(?:e-?)?mails|mailtjes|berichten|mailings))?")
+_NL_FOR_NOW = r"(?:\s+(?:op\s+dit\s+moment|op\s+het\s+moment|momenteel|voorlopig|nu|meer|hierin|daarin))*"
+DUTCH_OPT_OUT_PATTERNS = (
+    # Unsubscribe / take me off. "Afmelden" needs "me" or a word that says
+    # it's a request: "onze klanten afmelden" is about someone else.
+    r"meld(?:t|en)?\s+(?:u\s+|je\s+)?" + _NL_ME + r"\s+(?:" + _NL_PLEASE + r"\s+)*af(?!\s+(?:voor|bij|van)\s)",
+    r"(?:wil|wilt|willen|wens|wenst|wensen)\s+(?:(?:ik|we|wij)\s+)?(?:" + _NL_ME + r"\s+)?(?:graag\s+)?"
+    r"(?:afmelden|uitschrijven)" + _NL_FOR_LIST + _NL_SAY_END,
+    r"(?:graag|gelieve|svp|aub|alstublieft|alsjeblieft)\s+(?:even\s+)?(?:" + _NL_ME + r"\s+)?"
+    r"(?:afmelden|uitschrijven|verwijderen|af\s+te\s+melden|uit\s+te\s+schrijven|te\s+verwijderen)"
+    + _NL_SAY_END,
+    r"(?:afmelden|uitschrijven)\s+(?:graag|aub|a\.u\.b\.|svp|alstublieft|alsjeblieft)" + _NL_SAY_END,
+    r"(?:mag|mogen|kunt|kun|kan|kunnen|wilt|wil|zou|zoudt)\s+(?:u|je|jij|jullie)\s+" + _NL_ME
+    + r"\s+(?:" + _NL_PLEASE + r"\s+)*(?:willen\s+)?(?:afmelden|uitschrijven"
+    # "verwijderen" only from a list: "mij verwijderen als contactpersoon en
+    # mijn collega toevoegen" hands the thread on.
+    r"|verwijderen(?:\s+(?:van|uit)\s+" + _NL_LIST + "|" + _NL_SAY_END
+    + r"|(?:[ \t]+(?:graag|svp|aub|a\.u\.b\.?|alstublieft|alsjeblieft))*(?=[ \t]*\?)))",
+    r"schrijf\s+(?:u\s+|je\s+)?" + _NL_ME + r"\s+(?:" + _NL_PLEASE + r"\s+)*uit",
+    r"(?:haal|haalt|verwijder|verwijdert|schrap|schrapt)\s+" + _NL_ME
+    + r"\s+(?:" + _NL_PLEASE + r"\s+)*(?:van|uit)\s+" + _NL_LIST,
+    r"(?:haal|haalt|verwijder|verwijdert|schrap|schrapt)\s+" + _NL_MY_ADDRESS
+    + r"(?:\s+(?:" + _NL_PLEASE + r"\s+)*(?:van|uit)\s+" + _NL_LIST + "|" + _NL_SAY_END + ")",
+    r"(?:haal|haalt|verwijder|verwijdert)\s+" + _NL_ME + r"(?:\s+" + _NL_PLEASE + r")*" + _NL_SAY_END,
+    # Stop mailing / sending.
+    r"(?:stop|stopt|stoppen|hou|houd|houdt|kap|kappen)\s+(?:" + _NL_PLEASE + r"\s+)*(?:op\s+)?met\s+"
+    r"(?:het\s+)?" + _NL_CONTACT,
+    r"(?:stop|stopt|stoppen|hou|houd|houdt|kap|kappen)\s+(?:" + _NL_PLEASE + r"\s+)*(?:op\s+)?met\s+"
+    r"(?:het\s+)?" + _NL_SEND + r"(?:\s+van\s+(?:deze\s+|die\s+|uw\s+|jullie\s+|je\s+)?"
+    r"(?:(?:e-?)?mails|mailtjes|berichten|mailings|reclame|nieuwsbrieven)|" + _NL_SAY_END + ")",
+    r"(?:stop|stopt)\s+(?:" + _NL_PLEASE + r"\s+)*met\s+(?:deze|die|uw|jullie|je|de)\s+"
+    r"(?:(?:e-?)?mails|mailtjes|berichten|mailings|reclame)",
+    # Don't mail / contact me (any more). Imperative only: in "hij mailt me
+    # niet meer" the verb doesn't match, and "je belt" isn't "bel".
+    r"(?:mail|e-?mail|benader|contacteer)\s+" + _NL_ME
+    + r"\s+(?:" + _NL_PLEASE + r"\s+)*(?:niet|nooit)\s+(?:meer|weer|nog)",
+    r"(?:stuur|zend)\s+" + _NL_ME + r"\s+(?:" + _NL_PLEASE + r"\s+)*"
+    r"(?:geen|niets|niks)\s+(?:(?:" + _NL_MAIL + r")\s+)?meer",
+    r"(?:niet|nooit)\s+meer\s+(?:(?:naar\s+)?" + _NL_ME + r"\s+)?(?:te\s+)?" + _NL_CONTACT + _NL_SAY_END,
+    r"neem\s+(?:" + _NL_PLEASE + r"\s+)*geen\s+contact\s+meer\s+(?:met\s+" + _NL_ME + r"\s+)?op",
+    r"(?:wil|willen|wens|wensen)\s+(?:(?:ik|we|wij)\s+)?geen\s+(?:(?:verdere|meer)\s+)?"
+    + _NL_MAIL + r"(?:\s+meer)?(?:\s+(?:van\s+(?:u|jullie|je|jou)\s+)?(?:ontvangen|krijgen))?" + _NL_SAY_END,
+    r"(?:wil|willen|wens|wensen)\s+(?:(?:ik|we|wij)\s+)?niet\s+(?:meer|langer)\s+(?:gemaild|benaderd"
+    r"|gecontacteerd|gebeld|lastig\s*gevallen)\s+(?:te\s+)?worden",
+    r"geen\s+(?:verdere\s+)?(?:(?:e-?)?mails|mailtjes|berichten)\s+meer" + _NL_SAY_END,
+    # Not interested, as the whole thought: not "geen interesse in het
+    # jaarabonnement, wel in maandelijks".
+    r"(?:(?:ik|we|wij)\s+(?:heb|hebben)\s+)?(?:echt\s+|totaal\s+|absoluut\s+)?geen\s+interesse"
+    + _NL_FOR_NOW + _NL_SAY_END,
+    r"(?:(?:ik\s+ben|we\s+zijn|wij\s+zijn)\s+)?(?:echt\s+|totaal\s+|absoluut\s+)?niet\s+"
+    r"geinteresseerd" + _NL_FOR_NOW + _NL_SAY_END,
+)
+DUTCH_OPT_OUT_RE = re.compile(r"(?<![\w'])(?:" + "|".join(DUTCH_OPT_OUT_PATTERNS) + r")(?![\w'])",
+                              re.MULTILINE)
+# The word before a match that negates, conditions or makes it a statement
+# about someone else ("hij mailt me niet meer", "als u geen interesse heeft",
+# "waarom geen interesse", "u hoeft me niet af te melden").
+_NL_NOT_FINAL_BEFORE = {"niet", "als", "indien", "wanneer", "tenzij", "waarom", "hoe", "of",
+                        "nog", "hij", "zij", "ze", "het", "u", "jij", "je", "jullie", "zou",
+                        "zouden", "hoeft", "hoeven", "hoef", "wie", "wat", "mocht", "dat"}
+_NL_LAST_WORD_RE = re.compile(r"(\S+)[ \t]*\Z")
+_NL_REQUEST_RE = re.compile(r"(?:mag|mogen|kunt|kun|kan|kunnen|wilt|wil|zou|zoudt)\s+(?:u|je|jij|jullie)\s")
+# The rest of the sentence narrows it to a time or asks to be reached
+# another way: "stop met mailen tot na de zomer", "mail me niet meer maar bel".
+_NL_NOT_FINAL_AFTER_RE = re.compile(
+    r"(?<!\w)(?:tot|totdat|voor|na|vanaf|liever|beter|whatsapp|app|sms|telefonisch|bel|belt|bellen"
+    r"|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag|weekend|week|maand|jaar|zomer"
+    r"|winter|voorjaar|najaar|januari|februari|maart|april|mei|juni|juli|augustus|september"
+    r"|oktober|november|december|kwartaal)(?!\w)")
+# "Nee bedankt" / "nee, dank je wel" / "nee dankuwel": as with "no thanks".
+# Not "ja of nee, bedankt", "waarom nee", "als nee, bedankt", or "nee,
+# bedankt voor" (thanks for the offer, then usually more).
+DUTCH_NO_THANKS_RE = re.compile(
+    r"(?<!\bof )(?<!waarom )(?<!als )(?<!indien )(?<!nog )"
+    r"\bnee,?[ \t]+(?:hoor,?[ \t]+)?(?:bedankt|dank[ \t]*(?:je|u|jullie)(?:[ \t]*wel)?|dankjewel|dankuwel)\b"
+    r"(?![ \t]*(?:voor|maar|wel\s+voor)\b)")
+
+
+def _dutch_opt_out(text: str):
+    """The first Dutch opt-out phrase in _accent_free_lines text that means it."""
+    for m in DUTCH_OPT_OUT_RE.finditer(text):
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        last = _NL_LAST_WORD_RE.search(text[max(line_start, m.start() - 40):m.start()])
+        before = last.group(1).strip("\"'(-,") if last else ""
+        if before in _NL_NOT_FINAL_BEFORE:
+            continue
+        sentence_end = re.search(r"[.!?;\n]", text[m.end():])
+        after = text[m.end():m.end() + sentence_end.start()] if sentence_end else text[m.end():]
+        if _NL_NOT_FINAL_AFTER_RE.search(after):
+            continue
+        # A question leaves it to the model ("Moet ik me afmelden?"), unless
+        # it's a polite request: "Kunt u mij verwijderen uit uw bestand?".
+        if sentence_end and text[m.end() + sentence_end.start()] == "?" \
+                and not _NL_REQUEST_RE.match(m.group(0)):
+            continue
+        return m
+    return None
+
+
 def _no_accents(text: str) -> str:
     """Accents dropped, for matching Spanish typed with or without them. Only
     Latin letters: combining marks are what spell Hebrew and others' words."""
@@ -455,10 +587,15 @@ def _opt_out_reason(their_text: str, own_words: str) -> dict | None:
     if m:
         return {"rule": "phrase", "matched": m.group(0),
                 "why": f'Their reply contains "{m.group(0)}".'}
+    m = _dutch_opt_out(_accent_free_lines(their_text))
+    if m:
+        return {"rule": "phrase", "matched": m.group(0),
+                "why": f'Their reply contains "{m.group(0)}".'}
     for line in their_text.split("\n"):
         line = _flat(line)
         m = (SPANISH_NO_THANKS_RE.search(_no_accents(line))
-             or FRENCH_NO_THANKS_RE.search(_no_accents(line)))
+             or FRENCH_NO_THANKS_RE.search(_no_accents(line))
+             or DUTCH_NO_THANKS_RE.search(_no_accents(line)))
         if m:
             return {"rule": "no_thanks", "matched": m.group(0),
                     "why": f'Their reply says "{m.group(0)}" (no thanks).'}
@@ -565,12 +702,33 @@ HEBREW_ESCALATION_RE = re.compile(
     r"(?<!\w)[ובכלמשה]{0,2}(?:" + "|".join(HEBREW_ESCALATION_PATTERNS) + r")(?!\w)")
 
 
+# Dutch ones, as whole words: "acm" is not "acme", "avg" not "gemiddeld (avg)".
+# A word with an everyday meaning needs the words that make it a threat:
+# "de politie" can be a customer, "naar de rechter" is a threat.
+DUTCH_ESCALATION_PATTERNS = (
+    r"advoca(?:at|ate|ten)", r"jurist(?:en)?", r"juridische?\s+(?:stappen|actie|afdeling)",
+    r"rechtszaak", r"rechtszaken", r"(?:naar|voor|bij)\s+de\s+(?:kanton)?(?:rechter|rechtbank)", r"(?:een\s+)?sommatie",
+    r"ingebrekestelling", r"(?:aangifte\s+(?:doen|tegen|van)|doe\s+aangifte|aangifte\s+gedaan)",
+    r"(?:naar|bij)\s+de\s+politie",
+    r"autoriteit\s+persoonsgegevens", r"\bacm\b", r"\bavg\b", r"privacywet",
+    r"spamverbod", r"telecommunicatiewet", r"artikel\s+11\.7",
+    r"(?:klacht|melding)\s+(?:indienen|in\s+dienen|doen|maken|tegen|over\s+(?:u|jullie|je))",
+    r"(?:als\s+spam\s+(?:gemeld|melden|markeren|gemarkeerd)|(?:dit|het)\s+is\s+(?:gewoon\s+)?spam"
+    r"|spam\s+melden|melden\s+als\s+spam)",
+    r"ongevraagde\s+(?:reclame|e-?mails?|mails?|berichten)",
+    r"intimidatie", r"lastig\s*gevallen", r"(?:u|je|jullie)\s+(?:valt|vallen)\s+(?:me|mij|ons)\s+lastig",
+    r"zwarte\s+lijst",
+)
+DUTCH_ESCALATION_RE = re.compile(r"(?<![\w-])(?:" + "|".join(DUTCH_ESCALATION_PATTERNS) + r")(?![\w-])")
+
+
 def _escalates(flat: str) -> bool:
     """Whether their words (flattened, our text removed) need a human."""
     # "עורך-דין" and "בית־המשפט" are the same words as with a space.
     spaced = re.sub(r"(?<=[\u05d0-\u05ea])[-\u05be](?=[\u05d0-\u05ea])", " ", flat)
     return (any(p in flat for p in ESCALATION_PATTERNS)
-            or HEBREW_ESCALATION_RE.search(spaced) is not None)
+            or HEBREW_ESCALATION_RE.search(spaced) is not None
+            or DUTCH_ESCALATION_RE.search(_no_accents(flat)) is not None)
 
 
 # The conversation a reply is written from. Cold-email threads are short, so
@@ -579,6 +737,16 @@ HISTORY_BUDGET_CHARS = 24_000
 HISTORY_MESSAGE_CAP = 3_000       # an older message
 HISTORY_LATEST_CAP = 12_000       # the message being answered
 HISTORY_ALWAYS_RECENT = 6
+
+
+def reply_language_block(config) -> str:
+    """Replies answer in the prospect's language; writer.language is the
+    fallback when theirs can't be told."""
+    from sellbird.agents.writer import language_name
+    lang = language_name(config)
+    fallback = f" If you can't tell, write in {lang}." if lang else ""
+    return ("\n\nLANGUAGE: write your reply in the language of the prospect's latest message."
+            + fallback)
 
 
 def conversation_history(thread, prospect_name: str) -> str:
@@ -1586,6 +1754,7 @@ NEXT STEP
         # Inject objection handling + sales methodology skills
         if self.skills:
             prompt += "\n\n" + self.skills
+        prompt += reply_language_block(self.config)
         # A startup's founder (YC, another accelerator, a raise they
         # announced) gets the founder playbook. An optional lookup never
         # stops a reply: startup_facts reads a failure as "not a startup".

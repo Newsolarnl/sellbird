@@ -16,6 +16,8 @@ Style rules are negotiable. These are not:
 - **Any opt-out wording counts.** "Stop", "remove me", "not interested, don't email again": treat all of them as unsubscribes, immediately and permanently, even mid-conversation.
 - **Deliverability hygiene:** plain text only, at most one link per email (zero in email 1 is better), no attachments, no image pixels beyond what the platform adds, no ALL-CAPS or spam-trigger phrasing ("free money", "act now", "guarantee"). One recipient's spam report costs more than a hundred sends earn.
 - **EU/UK prospects:** B2B cold email requires a defensible legitimate-interest basis: the pitch must be genuinely relevant to the person's professional role, and the first email should make it easy to object. When relevance is a stretch, don't send.
+- **Dutch prospects:** the Netherlands requires prior consent for commercial email to businesses as well as consumers (Telecommunicatiewet, art. 11.7), except to existing customers about similar products or services. Write to a Dutch business only when the operator has that basis; when in doubt, don't send.
+- **Writing in Dutch:** write as a Dutch person writes, not as translated English. Short sentences, no "Ik hoop dat deze e-mail u goed bereikt", no "Ik kwam uw bedrijf tegen en was onder de indruk", no superlatives ("revolutionair", "baanbrekend", "naadloos"). Pick "je" or "u" and keep it: "je" for most small businesses, "u" for formal sectors (legal, finance, government, older owners) or when the operator's rules say so. Never mix them in one email.
 
 ---
 

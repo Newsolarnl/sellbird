@@ -176,6 +176,14 @@ entretien reparation reparations urgence soumission soumissions estimation
 residentiel residentielle commercial commerciale industriel industrielle
 produits produit garantie garanties financement subventions subvention
 realisations accueil equipe equipes propos joindre contactez
+installatie installaties installateur installatietechniek onderhoud storing storingen
+zonnepanelen zonnepaneel thuisbatterij thuisbatterijen laadpaal laadpalen warmtepomp
+warmtepompen energie energieopslag duurzaam duurzame zakelijk zakelijke particulier
+particulieren bedrijven bedrijf diensten dienst producten offerte offertes aanvragen
+afspraak nieuws vacatures vacature welkom ontdek bekijk lees klanten klantenservice
+referenties projecten advies subsidie subsidies garantie prijzen veelgestelde vragen
+kenniscentrum voorwaarden ons onze uw over contactformulier dakdekker loodgieter
+elektricien elektrotechniek verwarming ventilatie airco isolatie verbouwing renovatie
 """.split())
 
 # Tokens that are words, not names, whatever the vertical: abstract nouns
@@ -197,7 +205,8 @@ def _is_name_token(token: str) -> bool:
 # Block-level tags separate a name, its title, and the bio that follows; the
 # first text chunk after the name heading is the title, nothing further.
 _BLOCK_BREAK = re.compile(r"(?i)<(?:/?(?:p|div|li|ul|ol|section|article|td|tr)\b[^>]*|br\s*/?)>")
-_CONNECTORS = frozenset("of and the for & to in at de du des la le et en au aux a".split())
+_CONNECTORS = frozenset("of and the for & to in at de du des la le et en au aux a "
+                        "van het voor bij der".split())
 
 
 def _title_chunks(raw_after: str) -> list[str]:
@@ -236,6 +245,10 @@ DECISION_MAKER_TITLES = (
     # fondateur/fondatrice, directeur/directrice, gérant(e), associé(e).
     "proprietaire", "president", "pdg", "fondat", "directeur", "directrice",
     "gerant", "associe",
+    # Dutch: eigenaar, oprichter/oprichtster, DGA, zaakvoerder (Flemish),
+    # vennoot, bedrijfsleider.
+    "eigenaar", "eigenaresse", "oprichter", "oprichtster", "dga", "zaakvoerder", "zaakvoerster",
+    "vennoot", "bedrijfsleider",
 )
 
 
@@ -253,7 +266,13 @@ ROLE_HINT = re.compile(
     r"estimat(?:eur|rice)|representante?|conseill(?:er|ere)|coordonnat(?:eur|rice)|contremaitre|"
     r"superviseure?|responsable|chargee?|ventes|comptable|administrat(?:eur|rice)|ingenieure?|"
     r"frigoriste|mecanicien(?:ne)?|installat(?:eur|rice)|repartit(?:eur|rice)|secretaire|"
-    r"receptionniste)\b", re.I)
+    r"receptionniste|"
+    # Dutch
+    r"mede-?eigenaar|eigenaar|eigenaresse|mede-?oprichter|oprichter|oprichtster|dga|"
+    r"zaakvoerder|zaakvoerster|vennoot|firmant|bedrijfsleider|vestigingsmanager|vestigingsleider|"
+    r"\w*adviseur|\w*adviseuse|\w*monteur|\w*installateur|elektricien|projectleider|werkvoorbereider|"
+    r"calculator|planner|verkoper|verkoop|binnendienst|buitendienst|administratie|boekhouder|"
+    r"hoofd|teamleider|medewerker|commercieel|technicus|directiesecretaresse|receptioniste)\b", re.I)
 
 
 def title_looks_like_role(text: str) -> bool:
@@ -1087,7 +1106,7 @@ class ProfileCollector:
         # "Customer care" passes the Firstname Lastname capitalisation test.
         for m in re.finditer(
             r"(?s)<((?i:h[1-5]|strong|b))[^>]*>\s*((?:Dre?\.?\s+)?[A-Z][a-z'’\-]+(?:\s+[A-Z]\.?)?"
-            r"(?:\s+(?:[A-Z][a-zA-Z'’\-]+|van|von|de|der|del|du|la|le|di|da)){1,3}"
+            r"(?:\s+(?:[A-Z][a-zA-Z'’\-]+|van|von|de|der|den|ter|ten|del|du|la|le|di|da)){1,3}"
             r"(?:,?\s+(?:DDS|DMD|MD|Esq\.?|CPA|Jr\.?|Sr\.?|II|III))?)\s*</(?i:\1)>(?=(.{0,220}))",
             folded_html
         ):

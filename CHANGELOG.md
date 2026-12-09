@@ -7,6 +7,31 @@ minor versions can still change behaviour.
 
 ## [Unreleased]
 
+### Added
+
+- **Dutch.** Sellbird now reads Dutch websites and replies the way it reads
+  English and French ones.
+  - *Finding who decides:* owners, founders and directors named on cards, in
+    sentences ("opgericht door…", "is eigenaar van…", "met
+    directeur-eigenaar…") and on Dutch team and about pages ("ons team", "over
+    ons", "wie zijn wij"). Eigenaar, directeur-eigenaar, DGA, oprichter,
+    algemeen directeur, zaakvoerder and vennoot count as owner titles. Deputies
+    ("adjunct-directeur", "plaatsvervangend directeur"), assistants, former
+    owners ("voormalig eigenaar", "ging met pensioen") and owners of other
+    businesses quoted in reviews don't. Surnames with "ter", "ten" and "van 't"
+    and the honorifics "Dhr.", "Mevr.", "Ing.", "Ir." and "Drs." are read.
+  - *Replies:* Dutch opt-outs are honoured by rule ("nee, bedankt",
+    "afmelden", "haal me van uw lijst", "mail me niet meer", "geen interesse"
+    said on its own), while questions, conditions and requests about something
+    else go to the model. Dutch legal threats and complaints (advocaat, ACM,
+    AVG, "ongevraagde reclame") go to you with no draft. Quotes from Dutch
+    Gmail, Apple Mail and Outlook are set aside.
+  - *Writing:* `writer.language` (for example `"nl"`) has cold emails written
+    in that language; replies follow the language the prospect wrote in. A
+    Dutch `compliance.opt_out_line` is accepted.
+  - *The law:* docs/deliverability.md explains that Dutch law requires prior
+    consent for commercial email to businesses too, and the skills say so.
+
 ### Fixed
 
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading

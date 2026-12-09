@@ -646,10 +646,11 @@ async def test_quoting_our_hebrew_footer_is_not_an_opt_out(state):
 def test_every_reply_an_opt_out_line_can_ask_for_is_caught():
     from sellbird.agents.handler import _opt_out_reason
     from sellbird.config import (
-        FRENCH_OPT_OUT_WORDS, HEBREW_OPT_OUT_WORDS, OPT_OUT_WORDS, SPANISH_OPT_OUT_WORDS,
+        DUTCH_OPT_OUT_WORDS, FRENCH_OPT_OUT_WORDS, HEBREW_OPT_OUT_WORDS, OPT_OUT_WORDS,
+        SPANISH_OPT_OUT_WORDS,
     )
     for word in (OPT_OUT_WORDS + HEBREW_OPT_OUT_WORDS + SPANISH_OPT_OUT_WORDS
-                 + FRENCH_OPT_OUT_WORDS):
+                 + FRENCH_OPT_OUT_WORDS + DUTCH_OPT_OUT_WORDS):
         assert _opt_out_reason(word, word), word
 
 

@@ -155,6 +155,10 @@ compliance:
 # writer:
 #   email_rules: "skills/email_rules.md"
 #   sequence_length: 3   # emails per sequence; no upper limit. Follow-ups stop on a reply, a booking or an opt-out.
+#   language: "nl"       # write cold emails in this language ("nl", "Dutch", "Dutch, informal (je)").
+#                        # Replies follow the prospect's language. Write compliance.opt_out_line
+#                        # and postal_address in the same language. Read docs/deliverability.md
+#                        # on Dutch law before emailing businesses in the Netherlands.
 
 # Texts through your own Twilio account (keys go in .env). Off by default.
 # Only to people with a stored yes, never in quiet hours. See docs/texting.md.
